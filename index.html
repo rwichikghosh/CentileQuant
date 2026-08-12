@@ -283,23 +283,53 @@ input[type="number"]::-webkit-outer-spin-button {
   gap: 10px; margin-bottom: 18px;
 }
 .signin-provider-btn {
+  position: relative;            /* anchor for the pixel canvas */
+  isolation: isolate;            /* new stacking context so z-index is local */
+  overflow: hidden;              /* clip the pixel ripple to the button */
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   padding: 11px 12px; border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.03);
   color: #C7D1DB; font-size: 13px; font-weight: 500;
   font-family: var(--font-body); cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background .25s ease, border-color .25s ease, transform .2s ease, box-shadow .3s ease;
   min-width: 0;
 }
 .signin-provider-btn:hover {
   background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.18);
   transform: translateY(-1px);
 }
 .signin-provider-btn:active { transform: translateY(0); }
-.signin-provider-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
-.signin-provider-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The pixel-shimmer canvas sits behind the logo + label, clipped to the button. */
+.signin-pixel-canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  z-index: 0;                    /* behind content */
+  pointer-events: none;          /* never block clicks/hover on the button */
+  opacity: 0.92;                 /* crisp, punchy shimmer; scrim keeps text safe */
+  display: block;
+}
+/* Logo + label always render above the shimmer at full opacity. */
+.signin-provider-btn svg { position: relative; z-index: 2; width: 16px; height: 16px; flex-shrink: 0; }
+.signin-provider-btn span { position: relative; z-index: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(8,11,18,0.55); }
+/* A soft radial scrim (z between canvas and content) keeps the centre — where
+   the logo + label sit — readable even when the pixel field is densest. */
+.signin-provider-btn::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  border-radius: inherit; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(ellipse 68% 78% at 50% 50%, rgba(12,16,24,0.62) 0%, rgba(12,16,24,0.28) 45%, transparent 76%);
+}
+.signin-provider-btn:hover::after { opacity: 1; }
+
+/* Per-brand hover glow — a SOFT outer halo only (no hard 1px ring, so the
+   border never appears to thicken). Tinted to the brand colour. */
+.signin-provider-btn:hover { box-shadow: 0 8px 26px -12px var(--brand-glow, rgba(255,255,255,0.25)); }
+#signinGithub    { --brand-glow: rgba(201,209,217,0.30); }
+#signinGmail     { --brand-glow: rgba(66,133,244,0.35); }
+#signinMicrosoft { --brand-glow: rgba(0,164,239,0.32); }
+#signinApple     { --brand-glow: rgba(209,209,214,0.30); }
+
 /* Color the Microsoft logo squares (the only multi-color brand mark) */
 .signin-provider-btn .ms-r1 { fill: #F25022; }
 .signin-provider-btn .ms-r2 { fill: #7FBA00; }
@@ -1468,6 +1498,291 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
 .ticker-status.success{color:var(--accent-green)}
 .ticker-status.error{color:var(--accent-red)}
 
+/* ── Company search autocomplete dropdown ── */
+.ticker-search-wrap{position:relative;flex:1}
+.ticker-suggest{
+  position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:50;
+  background:var(--bg-elevated,#1a1f2b);border:1px solid var(--border-default,#2a3140);
+  border-radius:var(--radius-sm);box-shadow:0 12px 32px rgba(0,0,0,.45);
+  max-height:280px;overflow-y:auto;display:none;
+}
+.ticker-suggest.open{display:block}
+.ticker-suggest-item{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;cursor:pointer;
+  border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.05));
+  transition:background .12s;
+}
+.ticker-suggest-item:last-child{border-bottom:none}
+.ticker-suggest-item:hover,.ticker-suggest-item.active{background:var(--accent-blue-soft,rgba(90,168,245,0.12))}
+.ticker-suggest-sym{
+  font-family:var(--font-mono);font-weight:700;font-size:12px;color:var(--accent-blue,#5aa8f5);
+  min-width:56px;flex-shrink:0;
+}
+.ticker-suggest-name{font-size:12px;color:var(--text-secondary,#c7d1db);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.ticker-suggest-exch{font-size:9.5px;color:var(--text-tertiary,#8b949e);font-family:var(--font-mono);flex-shrink:0}
+.ticker-suggest-empty{padding:12px;text-align:center;font-size:11px;color:var(--text-tertiary,#8b949e)}
+
+/* ── API key settings row ── */
+.apikey-toggle{
+  font-size:10px;color:var(--text-tertiary,#8b949e);cursor:pointer;
+  margin-top:6px;display:inline-flex;align-items:center;gap:4px;
+  font-family:var(--font-mono);transition:color .15s;user-select:none;
+}
+.apikey-toggle:hover{color:var(--accent-blue,#5aa8f5)}
+.apikey-panel{
+  display:none;margin-top:8px;padding:10px;border-radius:var(--radius-sm);
+  background:var(--bg-subtle,rgba(255,255,255,0.02));border:1px solid var(--border-subtle,rgba(255,255,255,0.06));
+}
+.apikey-panel.open{display:block}
+.apikey-panel label{font-size:10px;color:var(--text-tertiary,#8b949e);display:block;margin-bottom:4px}
+.apikey-panel input{
+  width:100%;height:30px;padding:0 9px;font-size:11px;font-family:var(--font-mono);
+  border-radius:var(--radius-sm);border:1px solid var(--border-default,#2a3140);
+  background:var(--bg-input,rgba(0,0,0,0.2));color:var(--text-primary,#e8edf2);
+}
+.apikey-panel .apikey-hint{font-size:9.5px;color:var(--text-tertiary,#8b949e);margin-top:6px;line-height:1.5}
+.apikey-panel .apikey-hint a{color:var(--accent-blue,#5aa8f5);text-decoration:none}
+.apikey-panel .apikey-hint a:hover{text-decoration:underline}
+.apikey-save-row{display:flex;gap:6px;margin-top:8px}
+.apikey-save-btn{
+  flex:1;height:28px;border-radius:var(--radius-sm);border:1px solid var(--accent-blue,#5aa8f5);
+  background:var(--accent-blue,#5aa8f5);color:#fff;font-size:10.5px;font-weight:600;
+  cursor:pointer;font-family:var(--font-body);transition:opacity .15s;
+}
+.apikey-save-btn:hover{opacity:.9}
+.apikey-clear-btn{
+  height:28px;padding:0 12px;border-radius:var(--radius-sm);
+  border:1px solid var(--border-default,#2a3140);background:transparent;
+  color:var(--text-tertiary,#8b949e);font-size:10.5px;cursor:pointer;font-family:var(--font-body);
+}
+.apikey-status-dot{width:6px;height:6px;border-radius:50%;background:var(--text-tertiary,#8b949e);display:inline-block}
+.apikey-status-dot.active{background:var(--accent-green,#3fb950);box-shadow:0 0 6px var(--accent-green,#3fb950)}
+
+/* ── Company overview panel (shown after successful fetch) ── */
+.company-overview{
+  display:none;margin-top:12px;padding:14px;border-radius:var(--radius);
+  background:linear-gradient(135deg,var(--bg-elevated,#1a1f2b),var(--bg-subtle,rgba(255,255,255,0.02)));
+  border:1px solid var(--border-default,#2a3140);
+}
+.company-overview.show{display:block;animation:coFade .35s ease}
+@keyframes coFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.co-header{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.co-logo{
+  width:42px;height:42px;border-radius:9px;object-fit:contain;background:#fff;
+  padding:4px;flex-shrink:0;border:1px solid var(--border-subtle,rgba(255,255,255,0.08));
+}
+.co-logo-fallback{
+  width:42px;height:42px;border-radius:9px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--accent-blue,#5aa8f5),var(--accent-purple,#a78bfa));
+  color:#fff;font-weight:800;font-size:16px;font-family:var(--font-body);
+}
+.co-title{flex:1;min-width:0}
+.co-name{font-size:14px;font-weight:700;color:var(--text-primary,#e8edf2);line-height:1.2;margin-bottom:2px}
+.co-meta{font-size:10.5px;color:var(--text-tertiary,#8b949e);font-family:var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-price-box{text-align:right;flex-shrink:0}
+.co-price{font-size:16px;font-weight:700;color:var(--text-primary,#e8edf2);font-family:var(--font-mono)}
+.co-change{font-size:10.5px;font-family:var(--font-mono);margin-top:1px}
+.co-change.up{color:var(--accent-green,#3fb950)}
+.co-change.down{color:var(--accent-red,#f85149)}
+.co-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:11px}
+.co-stat{padding:8px 9px;border-radius:var(--radius-sm);background:var(--bg-subtle,rgba(255,255,255,0.02));border:1px solid var(--border-subtle,rgba(255,255,255,0.05))}
+.co-stat-label{font-size:9px;color:var(--text-tertiary,#8b949e);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.co-stat-val{font-size:12px;font-weight:600;color:var(--text-secondary,#c7d1db);font-family:var(--font-mono)}
+.co-desc{font-size:10.5px;color:var(--text-tertiary,#8b949e);line-height:1.5;max-height:0;overflow:hidden;transition:max-height .3s ease}
+.co-desc.expanded{max-height:200px;overflow-y:auto}
+.co-desc-toggle{font-size:10px;color:var(--accent-blue,#5aa8f5);cursor:pointer;margin-top:6px;display:inline-block;user-select:none}
+
+/* ═══════════════════════════════════════════════════════
+   COMPANY PAGE — spacious full-width live-data dashboard
+   ═══════════════════════════════════════════════════════ */
+.cp-search-bar{
+  display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px;
+}
+.cp-search-field{flex:1;min-width:240px;position:relative}
+.cp-search-field label{font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:6px;font-weight:600}
+.cp-search-field input{
+  width:100%;height:44px;padding:0 14px;font-size:14px;
+  border-radius:var(--radius);border:1px solid var(--border-default);
+  background:var(--bg-input,rgba(0,0,0,0.2));color:var(--text-primary);
+  transition:border-color .2s;
+}
+.cp-search-field input:focus{outline:none;border-color:var(--accent-blue)}
+.cp-search-btn{
+  height:44px;padding:0 24px;border-radius:var(--radius);border:none;
+  background:linear-gradient(135deg,var(--accent-blue,#5aa8f5),var(--accent-blue-deep,#3d7ec9));
+  color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font-body);
+  display:inline-flex;align-items:center;gap:8px;transition:opacity .2s,transform .1s;
+}
+.cp-search-btn:hover{opacity:.92}
+.cp-search-btn:active{transform:translateY(1px)}
+.cp-search-btn:disabled{opacity:.6;cursor:not-allowed}
+
+/* Empty / loading / error states */
+.cp-empty{
+  text-align:center;padding:70px 24px;color:var(--text-tertiary);
+}
+.cp-empty svg{width:56px;height:56px;margin-bottom:18px;opacity:.4}
+.cp-empty h3{font-size:18px;color:var(--text-secondary);margin:0 0 8px;font-weight:600}
+.cp-empty p{font-size:13px;line-height:1.6;max-width:440px;margin:0 auto}
+.cp-empty .cp-examples{margin-top:18px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.cp-example-chip{
+  padding:7px 14px;border-radius:20px;border:1px solid var(--border-default);
+  background:var(--bg-elevated);color:var(--text-secondary);font-size:12px;
+  cursor:pointer;transition:all .15s;font-family:var(--font-mono);
+}
+.cp-example-chip:hover{border-color:var(--accent-blue);color:var(--accent-blue)}
+
+.cp-loading{text-align:center;padding:70px 24px;color:var(--text-tertiary)}
+.cp-loading .cp-spinner{
+  width:40px;height:40px;border:3px solid var(--border-default);
+  border-top-color:var(--accent-blue);border-radius:50%;
+  margin:0 auto 18px;animation:cpSpin .8s linear infinite;
+}
+@keyframes cpSpin{to{transform:rotate(360deg)}}
+
+/* Dashboard container */
+.cp-dashboard{display:none}
+.cp-dashboard.show{display:block;animation:coFade .4s ease}
+
+/* Hero header */
+.cp-hero{
+  display:flex;align-items:center;gap:18px;padding:22px 24px;margin-bottom:16px;
+  border-radius:var(--radius-lg,16px);
+  background:linear-gradient(135deg,var(--bg-elevated),var(--bg-subtle,rgba(255,255,255,0.02)));
+  border:1px solid var(--border-default);flex-wrap:wrap;
+}
+.cp-hero-logo{
+  width:64px;height:64px;border-radius:14px;object-fit:contain;background:#fff;
+  padding:7px;flex-shrink:0;border:1px solid var(--border-subtle);
+}
+.cp-hero-logo-fb{
+  width:64px;height:64px;border-radius:14px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--accent-blue,#5aa8f5),var(--accent-purple,#a78bfa));
+  color:#fff;font-weight:800;font-size:24px;font-family:var(--font-body);
+}
+.cp-hero-info{flex:1;min-width:200px}
+.cp-hero-name{font-size:22px;font-weight:700;color:var(--text-primary);line-height:1.15;margin-bottom:4px}
+.cp-hero-meta{font-size:12px;color:var(--text-tertiary);font-family:var(--font-mono);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cp-hero-tag{padding:2px 8px;border-radius:5px;background:var(--bg-subtle,rgba(255,255,255,0.04));border:1px solid var(--border-subtle)}
+.cp-hero-price{text-align:right;flex-shrink:0}
+.cp-hero-price-val{font-size:28px;font-weight:700;color:var(--text-primary);font-family:var(--font-mono);line-height:1}
+.cp-hero-price-chg{font-size:13px;font-family:var(--font-mono);margin-top:5px;font-weight:600}
+.cp-hero-price-chg.up{color:var(--accent-green,#3fb950)}
+.cp-hero-price-chg.down{color:var(--accent-red,#f85149)}
+.cp-hero-actions{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.cp-hero-btn{
+  padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-default);
+  background:var(--bg-subtle,rgba(255,255,255,0.03));color:var(--text-secondary);
+  font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font-body);
+  transition:all .15s;display:inline-flex;align-items:center;gap:6px;
+}
+.cp-hero-btn:hover{border-color:var(--accent-blue);color:var(--accent-blue)}
+.cp-hero-btn.primary{background:var(--accent-blue);border-color:var(--accent-blue);color:#fff}
+.cp-hero-btn.primary:hover{opacity:.9;color:#fff}
+
+/* Section grid layout */
+.cp-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.cp-card{
+  background:var(--bg-card,var(--bg-elevated));border:1px solid var(--border-default);
+  border-radius:var(--radius-lg,16px);padding:18px 20px;
+}
+.cp-card-title{
+  font-size:13px;font-weight:700;color:var(--text-primary);margin:0 0 14px;
+  display:flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.03em;
+}
+.cp-card-title svg{width:15px;height:15px;color:var(--accent-blue);flex-shrink:0}
+.cp-col-4{grid-column:span 4}
+.cp-col-6{grid-column:span 6}
+.cp-col-8{grid-column:span 8}
+.cp-col-12{grid-column:span 12}
+@media(max-width:900px){
+  .cp-col-4,.cp-col-6,.cp-col-8{grid-column:span 12}
+}
+
+/* Key-value metric rows */
+.cp-metric-list{display:flex;flex-direction:column;gap:0}
+.cp-metric-row{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:9px 0;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.05));
+}
+.cp-metric-row:last-child{border-bottom:none}
+.cp-metric-label{font-size:12px;color:var(--text-tertiary);flex-shrink:0}
+.cp-metric-value{font-size:13px;font-weight:600;color:var(--text-secondary);font-family:var(--font-mono);text-align:right}
+.cp-metric-value.pos{color:var(--accent-green,#3fb950)}
+.cp-metric-value.neg{color:var(--accent-red,#f85149)}
+
+/* Stat tiles grid (for the KPI band) */
+.cp-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.cp-kpi{
+  padding:14px 16px;border-radius:var(--radius);
+  background:var(--bg-subtle,rgba(255,255,255,0.02));border:1px solid var(--border-subtle);
+}
+.cp-kpi-label{font-size:10px;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.cp-kpi-val{font-size:18px;font-weight:700;color:var(--text-primary);font-family:var(--font-mono);line-height:1}
+.cp-kpi-sub{font-size:10px;color:var(--text-tertiary);margin-top:3px;font-family:var(--font-mono)}
+
+/* Description */
+.cp-desc-text{font-size:13px;color:var(--text-secondary);line-height:1.7}
+.cp-links{display:flex;gap:14px;margin-top:14px;flex-wrap:wrap}
+.cp-link{
+  font-size:12px;color:var(--accent-blue);text-decoration:none;
+  display:inline-flex;align-items:center;gap:5px;
+}
+.cp-link:hover{text-decoration:underline}
+.cp-link svg{width:13px;height:13px}
+
+/* Mini bar for 52-week range */
+.cp-range-track{
+  position:relative;height:6px;border-radius:3px;margin:16px 0 8px;
+  background:linear-gradient(90deg,var(--accent-red,#f85149),var(--accent-amber,#d29922),var(--accent-green,#3fb950));
+  opacity:.35;
+}
+.cp-range-fill-wrap{position:relative;height:6px;margin:16px 0 8px}
+.cp-range-marker{
+  position:absolute;top:-4px;width:3px;height:14px;border-radius:2px;
+  background:var(--text-primary);box-shadow:0 0 0 2px var(--bg-card,var(--bg-elevated));
+}
+.cp-range-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--text-tertiary);font-family:var(--font-mono)}
+
+/* Data source footnote */
+.cp-source-note{
+  margin-top:18px;padding-top:14px;border-top:1px solid var(--border-subtle);
+  font-size:11px;color:var(--text-tertiary);text-align:center;
+}
+.cp-source-note.warn{color:var(--accent-amber,#d29922)}
+
+/* ── Multi-year financial charts ── */
+.cp-chart-card{grid-column:span 6}
+@media(max-width:900px){.cp-chart-card{grid-column:span 12}}
+.cp-chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.cp-chart-head .cp-card-title{margin-bottom:0}
+.cp-chart-sub{font-size:11px;color:var(--text-tertiary);font-family:var(--font-mono)}
+.cp-chart-box{position:relative;height:230px;width:100%}
+.cp-chart-box.tall{height:300px}
+.cp-chart-tabs{display:inline-flex;gap:2px;background:var(--bg-subtle,rgba(255,255,255,0.03));border:1px solid var(--border-subtle);border-radius:8px;padding:3px}
+.cp-chart-tab{
+  font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:6px;border:none;
+  background:transparent;color:var(--text-tertiary);cursor:pointer;font-family:var(--font-body);
+  transition:all .15s;white-space:nowrap;
+}
+.cp-chart-tab:hover{color:var(--text-secondary)}
+.cp-chart-tab.active{background:var(--accent-blue,#5aa8f5);color:#fff}
+.cp-price-range-tabs{display:inline-flex;gap:2px}
+.cp-price-range-tab{
+  font-size:10px;font-weight:600;padding:4px 9px;border-radius:5px;border:1px solid var(--border-subtle);
+  background:transparent;color:var(--text-tertiary);cursor:pointer;font-family:var(--font-mono);transition:all .15s;
+}
+.cp-price-range-tab:hover{color:var(--text-secondary);border-color:var(--border-default)}
+.cp-price-range-tab.active{background:var(--accent-blue,#5aa8f5);color:#fff;border-color:var(--accent-blue,#5aa8f5)}
+.cp-charts-section-label{
+  grid-column:span 12;font-size:12px;font-weight:700;color:var(--text-tertiary);
+  text-transform:uppercase;letter-spacing:.06em;margin:8px 0 -4px;padding-left:2px;
+  display:flex;align-items:center;gap:8px;
+}
+.cp-charts-section-label::after{content:"";flex:1;height:1px;background:var(--border-subtle)}
+
 /* ═══ SCENARIO LIBRARY ═══ */
 .scenario-lib-bar{
   display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;
@@ -1933,10 +2248,12 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
     <!-- Provider buttons: GitHub + Google + Microsoft + Apple -->
     <div class="signin-providers-row">
       <button class="signin-provider-btn" id="signinGithub" type="button">
+        <canvas class="signin-pixel-canvas" data-pixel-colors="#ffffff,#c9d1d9,#8b949e" aria-hidden="true"></canvas>
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.001 2C6.47598 2 2.00098 6.475 2.00098 12C2.00098 16.425 4.86348 20.1625 8.83848 21.4875C9.33848 21.575 9.52598 21.275 9.52598 21.0125C9.52598 20.775 9.51348 19.9875 9.51348 19.15C7.00098 19.6125 6.35098 18.5375 6.15098 17.975C6.03848 17.6875 5.55098 16.8 5.12598 16.5625C4.77598 16.375 4.27598 15.9125 5.11348 15.9C5.90098 15.8875 6.46348 16.625 6.65098 16.925C7.55098 18.4375 8.98848 18.0125 9.56348 17.75C9.65098 17.1 9.91348 16.6625 10.201 16.4125C7.97598 16.1625 5.65098 15.3 5.65098 11.475C5.65098 10.3875 6.03848 9.4875 6.67598 8.7875C6.57598 8.5375 6.22598 7.5125 6.77598 6.1375C6.77598 6.1375 7.61348 5.875 9.52598 7.1625C10.326 6.9375 11.176 6.825 12.026 6.825C12.876 6.825 13.726 6.9375 14.526 7.1625C16.4385 5.8625 17.276 6.1375 17.276 6.1375C17.826 7.5125 17.476 8.5375 17.376 8.7875C18.0135 9.4875 18.401 10.375 18.401 11.475C18.401 15.3125 16.0635 16.1625 13.8385 16.4125C14.201 16.725 14.5135 17.325 14.5135 18.2625C14.5135 19.6 14.501 20.675 14.501 21.0125C14.501 21.275 14.6885 21.5875 15.1885 21.4875C19.259 20.1133 21.9999 16.2963 22.001 12C22.001 6.475 17.526 2 12.001 2Z"/></svg>
         <span>GitHub</span>
       </button>
       <button class="signin-provider-btn" id="signinGmail" type="button">
+        <canvas class="signin-pixel-canvas" data-pixel-colors="#4285F4,#EA4335,#FBBC05,#34A853" aria-hidden="true"></canvas>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
           <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A10.99 10.99 0 0 0 12 23z"/>
@@ -1946,6 +2263,7 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
         <span>Google</span>
       </button>
       <button class="signin-provider-btn" id="signinMicrosoft" type="button">
+        <canvas class="signin-pixel-canvas" data-pixel-colors="#F25022,#7FBA00,#00A4EF,#FFB900" aria-hidden="true"></canvas>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect class="ms-r1" x="2"  y="2"  width="9" height="9"/>
           <rect class="ms-r2" x="13" y="2"  width="9" height="9"/>
@@ -1955,6 +2273,7 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
         <span>Microsoft</span>
       </button>
       <button class="signin-provider-btn" id="signinApple" type="button">
+        <canvas class="signin-pixel-canvas" data-pixel-colors="#ffffff,#d1d1d6,#a1a1a6" aria-hidden="true"></canvas>
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.1l.01-.02zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
         </svg>
@@ -2090,6 +2409,10 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="8" y1="14" x2="8" y2="18"/><line x1="8" y1="10" x2="16" y2="10"/></svg>
         <span class="app-nav-label">Calculator</span>
       </button>
+      <button class="app-nav-item" data-nav="company" title="Company">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><line x1="9" y1="9" x2="9" y2="9.01"/><line x1="9" y1="12" x2="9" y2="12.01"/><line x1="9" y1="15" x2="9" y2="15.01"/><line x1="9" y1="18" x2="9" y2="18.01"/></svg>
+        <span class="app-nav-label">Company</span>
+      </button>
       <button class="app-nav-item" data-nav="charts" title="Charts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         <span class="app-nav-label">Charts</span>
@@ -2162,6 +2485,7 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
 
   <div class="page-tabs" id="pageTabs">
     <button class="page-tab active" data-page="calculator">Calculator</button>
+    <button class="page-tab" data-page="company">Company</button>
     <button class="page-tab" data-page="charts">Charts</button>
     <button class="page-tab" data-page="guide">Step-by-Step Guide</button>
     <button class="page-tab" data-page="compare">Compare</button>
@@ -2187,11 +2511,12 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
         <div class="card">
           <div class="sec-label"><span class="dot"></span> Company Info</div>
 
-          <!-- Ticker Auto-Fetch -->
+          <!-- Ticker / Company Auto-Fetch -->
           <div class="ticker-row">
-            <div class="field">
-              <label>Auto-Fill from Ticker</label>
-              <input type="text" id="tickerInput" placeholder="e.g. AAPL, MSFT, GOOGL" style="text-transform:uppercase">
+            <div class="ticker-search-wrap">
+              <label style="font-size:11px;color:var(--text-tertiary,#8b949e);display:block;margin-bottom:4px">Search Company or Ticker</label>
+              <input type="text" id="tickerInput" placeholder="Type a name (Apple) or ticker (AAPL)…" autocomplete="off">
+              <div class="ticker-suggest" id="tickerSuggest"></div>
             </div>
             <button class="ticker-fetch-btn" id="tickerFetchBtn">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -2199,6 +2524,26 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
             </button>
           </div>
           <div class="ticker-status" id="tickerStatus"></div>
+          <div class="apikey-toggle" id="apikeyToggle">
+            <span class="apikey-status-dot" id="apikeyDot"></span>
+            <span id="apikeyToggleText">⚙ Configure live data API key (recommended)</span>
+          </div>
+          <div class="apikey-panel" id="apikeyPanel">
+            <label>Financial Modeling Prep API Key</label>
+            <input type="text" id="apikeyInput" placeholder="Paste your free FMP API key here…">
+            <div class="apikey-save-row">
+              <button class="apikey-save-btn" id="apikeySaveBtn">Save Key</button>
+              <button class="apikey-clear-btn" id="apikeyClearBtn">Clear</button>
+            </div>
+            <div class="apikey-hint">
+              A free key unlocks reliable live data (company search, real-time quotes, financials).
+              Get one free at <a href="https://site.financialmodelingprep.com/developer/docs" target="_blank" rel="noopener">financialmodelingprep.com</a> — 250 requests/day, no card required. Stored only in your browser.
+            </div>
+          </div>
+
+          <!-- Company overview (populated after a successful fetch) -->
+          <div class="company-overview" id="companyOverview"></div>
+
 
           <div class="row2">
             <div class="field"><label>Company Name</label><input type="text" id="companyName" value="Acme Corp"></div>
@@ -2365,6 +2710,45 @@ tr.grand td{border-top:1px solid var(--border-default);font-weight:600;color:var
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- ══ PAGE 1b: COMPANY (live data dashboard) ══ -->
+  <div class="page-content" id="page-company">
+    <div class="cp-search-bar">
+      <div class="cp-search-field">
+        <label>Search any public company by name or ticker</label>
+        <input type="text" id="cpSearchInput" placeholder="e.g. Apple, Microsoft, Tesla, AAPL, RELIANCE.NS…" autocomplete="off">
+        <div class="ticker-suggest" id="cpSuggest"></div>
+      </div>
+      <button class="cp-search-btn" id="cpSearchBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Get Live Data
+      </button>
+    </div>
+
+    <!-- Empty state -->
+    <div class="cp-empty" id="cpEmpty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+      <h3>Explore any company's live financials</h3>
+      <p>Search for a public company to see its real-time price, valuation multiples, profitability, balance sheet health, growth trends, and a full business profile — all in one place.</p>
+      <div class="cp-examples">
+        <span class="cp-example-chip" data-sym="AAPL">Apple</span>
+        <span class="cp-example-chip" data-sym="MSFT">Microsoft</span>
+        <span class="cp-example-chip" data-sym="NVDA">NVIDIA</span>
+        <span class="cp-example-chip" data-sym="TSLA">Tesla</span>
+        <span class="cp-example-chip" data-sym="AMZN">Amazon</span>
+        <span class="cp-example-chip" data-sym="GOOGL">Google</span>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <div class="cp-loading" id="cpLoading" style="display:none">
+      <div class="cp-spinner"></div>
+      <p id="cpLoadingText">Fetching live data…</p>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="cp-dashboard" id="cpDashboard"></div>
   </div>
 
   <!-- ══ PAGE 2b: DYNAMIC CHARTS ══ -->
@@ -2804,6 +3188,9 @@ g('tvMethod').addEventListener('change', () => {
     if (typeof render === 'function') render();
     if (typeof renderCompare === 'function') renderCompare();
     if (typeof renderDcharts === 'function') renderDcharts();
+    if (typeof CompanyPage !== 'undefined' && CompanyPage._data && g('page-company').classList.contains('active')) {
+      requestAnimationFrame(() => CompanyPage.renderCharts());
+    }
   });
 })();
 
@@ -2816,20 +3203,36 @@ g('appNavToggle').addEventListener('click', () => {
 document.querySelectorAll('.app-nav-item[data-nav]').forEach(btn => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.nav;
-    document.querySelectorAll('.app-nav-item').forEach(x => x.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
-    g('page-' + target).classList.add('active');
-    if (target === 'compare') renderCompare();
-    if (target === 'charts') renderDcharts();
-    if (target === 'guide') initGuide();
-    if (target === 'risk') initRiskLab();
+    navigateToPage(target);
     // Auto-collapse on mobile after selection
     if (window.innerWidth > 640 && window.innerWidth < 1100) {
       g('appNav').classList.remove('expanded');
       g('appShell').classList.remove('nav-expanded');
     }
   });
+});
+
+// Shared page navigation used by both the sidebar nav and the mobile page-tabs.
+function navigateToPage(target) {
+  document.querySelectorAll('.app-nav-item').forEach(x => x.classList.remove('active'));
+  const navBtn = document.querySelector('.app-nav-item[data-nav="' + target + '"]');
+  if (navBtn) navBtn.classList.add('active');
+  document.querySelectorAll('.page-tab').forEach(x => x.classList.remove('active'));
+  const tabBtn = document.querySelector('.page-tab[data-page="' + target + '"]');
+  if (tabBtn) tabBtn.classList.add('active');
+  document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+  const pg = g('page-' + target);
+  if (pg) pg.classList.add('active');
+  if (target === 'compare') renderCompare();
+  if (target === 'charts') renderDcharts();
+  if (target === 'guide') initGuide();
+  if (target === 'risk') initRiskLab();
+  if (target === 'company') initCompanyPage();
+}
+
+// Wire the mobile page-tabs to the same navigation.
+document.querySelectorAll('.page-tab[data-page]').forEach(tab => {
+  tab.addEventListener('click', () => navigateToPage(tab.dataset.page));
 });
 
 /* ══ SIGN OUT ══ */
@@ -4719,6 +5122,153 @@ function buildShutterTitle() {
     });
   });
 
+  // ── Pixel-shimmer hover effect for provider buttons ──────────────────
+  // Vanilla port of the React "pixel canvas" component. Each button owns a
+  // canvas of tiny squares that ripple outward from the centre on hover and
+  // retract on leave. Colours are the brand palette; the canvas sits behind
+  // the logo + label (and is kept subtle) so text stays readable.
+  (function initProviderPixels() {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function makePixel(ctx, canvasW, canvasH, x, y, color, baseSpeed, delay, dpr) {
+      const rand = (min, max) => Math.random() * (max - min) + min;
+      const p = {
+        x, y, color, dpr,
+        speed: rand(0.1, 0.9) * baseSpeed,
+        size: 0,
+        // Faster growth so a pixel reaches full size in a few frames once it starts.
+        sizeStep: rand(0.5, 0.9),
+        minSize: 0.8,
+        // Larger, more uniform squares fill more of each gap cell → effect reads
+        // crisply while still leaving the dotted-grid texture (cells never merge).
+        maxSizeInt: 3,
+        maxSize: rand(1.8, 2.8),
+        delay,
+        counter: 0,
+        // Bigger counterStep = the ripple front sweeps outward quickly (~400ms),
+        // giving a snappy premium feel instead of a slow ambient fade.
+        counterStep: rand(2, 5) + (canvasW + canvasH) * 0.02,
+        isIdle: false,
+        isReverse: false,
+        isShimmer: false,
+      };
+      p.draw = function () {
+        const offset = p.maxSizeInt * 0.5 - p.size * 0.5;
+        // Snap to whole DEVICE pixels so squares render crisp, not blurred.
+        // (The ctx carries a dpr transform, so we round in CSS space to the
+        //  nearest 1/dpr increment, which lands exactly on device-pixel edges.)
+        const d = p.dpr || 1;
+        const px = Math.round((p.x + offset) * d) / d;
+        const py = Math.round((p.y + offset) * d) / d;
+        const ps = Math.max(1 / d, Math.round(p.size * d) / d);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(px, py, ps, ps);
+      };
+      p.appear = function () {
+        p.isIdle = false;
+        if (p.counter <= p.delay) { p.counter += p.counterStep; return; }
+        if (p.size >= p.maxSize) p.isShimmer = true;
+        if (p.isShimmer) {
+          if (p.size >= p.maxSize) p.isReverse = true;
+          else if (p.size <= p.minSize) p.isReverse = false;
+          if (p.isReverse) p.size -= p.speed; else p.size += p.speed;
+        } else {
+          p.size += p.sizeStep;
+        }
+        p.draw();
+      };
+      p.disappear = function () {
+        p.isShimmer = false;
+        p.counter = 0;
+        if (p.size <= 0) { p.isIdle = true; return; }
+        p.size -= 0.18;
+        p.draw();
+      };
+      return p;
+    }
+
+    function setupCanvas(canvas) {
+      const colors = (canvas.dataset.pixelColors || '#ffffff').split(',');
+      const gap = 9;
+      const speed = 40;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const btn = canvas.closest('.signin-provider-btn');
+      if (!btn) return;
+
+      let pixels = [];
+      let animId = null;
+      let dispW = 0, dispH = 0;
+      let lastTime = performance.now();
+      const frameInterval = 1000 / 60;
+
+      function build() {
+        const rect = btn.getBoundingClientRect();
+        const w = Math.floor(rect.width);
+        const h = Math.floor(rect.height);
+        if (w === 0 || h === 0) return;
+        dispW = w; dispH = h;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;   // keep the tiny squares sharp-edged
+
+        const effSpeed = prefersReduced ? 0 : Math.min(speed, 100) * 0.001;
+        pixels = [];
+        // Delay = distance from centre → ripple radiates outward from middle.
+        // Scaled down (×0.55) so the wave front sweeps across the small button
+        // quickly rather than crawling out over a full second.
+        for (let x = 0; x < w; x += gap) {
+          for (let y = 0; y < h; y += gap) {
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const dx = x - w / 2;
+            const dy = y - h / 2;
+            const delay = prefersReduced ? 0 : Math.sqrt(dx * dx + dy * dy) * 0.55;
+            pixels.push(makePixel(ctx, w, h, x, y, color, effSpeed, delay, dpr));
+          }
+        }
+      }
+
+      function animate(mode) {
+        cancelAnimationFrame(animId);
+        const loop = () => {
+          animId = requestAnimationFrame(loop);
+          const now = performance.now();
+          const elapsed = now - lastTime;
+          if (elapsed < frameInterval) return;
+          lastTime = now - (elapsed % frameInterval);
+
+          // Clear in CSS-pixel space (the ctx carries a dpr transform), so we
+          // clear exactly the drawn region — dispW/dispH are the display size.
+          ctx.clearRect(0, 0, dispW, dispH);
+          for (const p of pixels) p[mode]();
+          if (pixels.every(p => p.isIdle)) cancelAnimationFrame(animId);
+        };
+        animId = requestAnimationFrame(loop);
+      }
+
+      build();
+      // Rebuild on size changes (responsive: 2x2 → 1 column).
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => build());
+        ro.observe(btn);
+      }
+      btn.addEventListener('mouseenter', () => animate('appear'));
+      btn.addEventListener('mouseleave', () => animate('disappear'));
+      // Touch: brief ripple on tap (before the dismiss handler fires).
+      btn.addEventListener('touchstart', () => {
+        animate('appear');
+        setTimeout(() => animate('disappear'), 900);
+      }, { passive: true });
+    }
+
+    document.querySelectorAll('.signin-pixel-canvas').forEach(setupCanvas);
+  })();
+
   // Dismiss sign-in → show landing
   function dismissSignin() {
     screen.classList.add('dismissed');
@@ -5417,19 +5967,69 @@ g('scenarioLibList').addEventListener('click', (e) => {
 renderScenarioList();
 
 /* ══════════════════════════════════════════
-   TICKER AUTO-FETCH MODULE
+   TICKER / COMPANY AUTO-FETCH MODULE (live data)
    ══════════════════════════════════════════
-   Configure your free API key below. Multiple providers supported.
-   The system tries them in order until one succeeds.
+   Primary source: Financial Modeling Prep (FMP) with a user-supplied free
+   API key (stored in localStorage). Provides company search, real-time
+   quotes, profiles, and financial statements. Falls back to no-key public
+   sources (Yahoo via CORS proxies, Stooq) when no key is configured.
    ══════════════════════════════════════════ */
 const TICKER_API_CONFIG = {
-  // 1. Financial Modeling Prep (most data) — https://financialmodelingprep.com/developer/docs/
+  // Loaded from localStorage on init; user pastes their free key in the UI.
   fmpKey: '',
-  // 2. Finnhub — https://finnhub.io/register
   finnhubKey: '',
-  // 3. Alpha Vantage — https://www.alphavantage.co/support/#api-key
   alphaVantageKey: '',
 };
+
+// Load saved key from localStorage
+try {
+  const savedKey = localStorage.getItem('cq_fmp_key');
+  if (savedKey) TICKER_API_CONFIG.fmpKey = savedKey;
+} catch (e) { /* localStorage unavailable */ }
+
+// Curated fallback list — lets company-name search work even with no API key,
+// covering the most commonly-analyzed large-cap tickers across sectors.
+const COMMON_COMPANIES = [
+  {symbol:'AAPL',name:'Apple Inc.',exchange:'NASDAQ'},
+  {symbol:'MSFT',name:'Microsoft Corporation',exchange:'NASDAQ'},
+  {symbol:'GOOGL',name:'Alphabet Inc. (Google)',exchange:'NASDAQ'},
+  {symbol:'AMZN',name:'Amazon.com Inc.',exchange:'NASDAQ'},
+  {symbol:'NVDA',name:'NVIDIA Corporation',exchange:'NASDAQ'},
+  {symbol:'META',name:'Meta Platforms Inc.',exchange:'NASDAQ'},
+  {symbol:'TSLA',name:'Tesla Inc.',exchange:'NASDAQ'},
+  {symbol:'BRK.B',name:'Berkshire Hathaway Inc.',exchange:'NYSE'},
+  {symbol:'JPM',name:'JPMorgan Chase & Co.',exchange:'NYSE'},
+  {symbol:'V',name:'Visa Inc.',exchange:'NYSE'},
+  {symbol:'MA',name:'Mastercard Inc.',exchange:'NYSE'},
+  {symbol:'JNJ',name:'Johnson & Johnson',exchange:'NYSE'},
+  {symbol:'WMT',name:'Walmart Inc.',exchange:'NYSE'},
+  {symbol:'PG',name:'Procter & Gamble Co.',exchange:'NYSE'},
+  {symbol:'HD',name:'Home Depot Inc.',exchange:'NYSE'},
+  {symbol:'BAC',name:'Bank of America Corp.',exchange:'NYSE'},
+  {symbol:'KO',name:'Coca-Cola Company',exchange:'NYSE'},
+  {symbol:'PEP',name:'PepsiCo Inc.',exchange:'NASDAQ'},
+  {symbol:'DIS',name:'Walt Disney Company',exchange:'NYSE'},
+  {symbol:'NFLX',name:'Netflix Inc.',exchange:'NASDAQ'},
+  {symbol:'ADBE',name:'Adobe Inc.',exchange:'NASDAQ'},
+  {symbol:'CRM',name:'Salesforce Inc.',exchange:'NYSE'},
+  {symbol:'INTC',name:'Intel Corporation',exchange:'NASDAQ'},
+  {symbol:'AMD',name:'Advanced Micro Devices',exchange:'NASDAQ'},
+  {symbol:'ORCL',name:'Oracle Corporation',exchange:'NYSE'},
+  {symbol:'CSCO',name:'Cisco Systems Inc.',exchange:'NASDAQ'},
+  {symbol:'PFE',name:'Pfizer Inc.',exchange:'NYSE'},
+  {symbol:'XOM',name:'Exxon Mobil Corporation',exchange:'NYSE'},
+  {symbol:'CVX',name:'Chevron Corporation',exchange:'NYSE'},
+  {symbol:'NKE',name:'Nike Inc.',exchange:'NYSE'},
+  {symbol:'MCD',name:"McDonald's Corporation",exchange:'NYSE'},
+  {symbol:'COST',name:'Costco Wholesale Corp.',exchange:'NASDAQ'},
+  {symbol:'UBER',name:'Uber Technologies Inc.',exchange:'NYSE'},
+  {symbol:'PYPL',name:'PayPal Holdings Inc.',exchange:'NASDAQ'},
+  {symbol:'SBUX',name:'Starbucks Corporation',exchange:'NASDAQ'},
+  {symbol:'RELIANCE.NS',name:'Reliance Industries Ltd.',exchange:'NSE'},
+  {symbol:'TCS.NS',name:'Tata Consultancy Services',exchange:'NSE'},
+  {symbol:'INFY',name:'Infosys Ltd.',exchange:'NYSE'},
+  {symbol:'HDB',name:'HDFC Bank Ltd.',exchange:'NYSE'},
+];
 
 const TickerFetcher = {
   toMillions(value) {
@@ -5451,24 +6051,157 @@ const TickerFetcher = {
     if (data.revenue != null) g('baseRevenue').value = data.revenue;
     if (data.ebitMargin != null) g('ebitMargin').value = data.ebitMargin;
     if (data.growthRate != null) g('growthRate').value = data.growthRate;
+    if (data._overview) this.renderOverview(data._overview);
     render();
+  },
+  fmtBig(n) {
+    if (n == null || isNaN(n)) return '—';
+    const abs = Math.abs(n);
+    if (abs >= 1e12) return (n/1e12).toFixed(2) + 'T';
+    if (abs >= 1e9)  return (n/1e9).toFixed(2) + 'B';
+    if (abs >= 1e6)  return (n/1e6).toFixed(2) + 'M';
+    if (abs >= 1e3)  return (n/1e3).toFixed(1) + 'K';
+    return String(n);
+  },
+  renderOverview(o) {
+    const el = g('companyOverview');
+    if (!el) return;
+    const cur = o.currencySym || '$';
+    const initials = (o.symbol || '?').slice(0, 2).toUpperCase();
+    const logoHtml = o.logo
+      ? `<img class="co-logo" src="${o.logo}" alt="" onerror="this.outerHTML='<div class=\\'co-logo-fallback\\'>${initials}</div>'">`
+      : `<div class="co-logo-fallback">${initials}</div>`;
+    const changeCls = (o.change == null) ? '' : (o.change >= 0 ? 'up' : 'down');
+    const changeArrow = (o.change == null) ? '' : (o.change >= 0 ? '▲' : '▼');
+    const changeHtml = (o.change == null) ? '' :
+      `<div class="co-change ${changeCls}">${changeArrow} ${cur}${Math.abs(o.change).toFixed(2)}${o.changePct != null ? ' ('+Math.abs(o.changePct).toFixed(2)+'%)' : ''}</div>`;
+    const metaParts = [o.symbol, o.exchange, o.sector].filter(Boolean).join(' · ');
+    const stats = [
+      ['Market Cap', o.marketCap != null ? cur + this.fmtBig(o.marketCap) : '—'],
+      ['P/E Ratio', o.pe != null ? o.pe.toFixed(1) : '—'],
+      ['Beta', o.beta != null ? o.beta.toFixed(2) : '—'],
+      ['Industry', o.industry || '—'],
+      ['Employees', o.employees != null ? this.fmtBig(typeof o.employees === 'string' ? parseInt(o.employees.replace(/,/g,'')) : o.employees) : '—'],
+      ['CEO', o.ceo || '—'],
+    ];
+    const statsHtml = stats.map(([label, val]) =>
+      `<div class="co-stat"><div class="co-stat-label">${label}</div><div class="co-stat-val" title="${String(val).replace(/"/g,'&quot;')}">${val}</div></div>`
+    ).join('');
+    const descHtml = o.description
+      ? `<div class="co-desc" id="coDesc">${o.description}</div><span class="co-desc-toggle" id="coDescToggle">Read more ▾</span>`
+      : '';
+    el.innerHTML = `
+      <div class="co-header">
+        ${logoHtml}
+        <div class="co-title">
+          <div class="co-name">${o.symbol || ''}</div>
+          <div class="co-meta">${metaParts || ''}</div>
+        </div>
+        <div class="co-price-box">
+          <div class="co-price">${o.price != null ? cur + o.price.toFixed(2) : ''}</div>
+          ${changeHtml}
+        </div>
+      </div>
+      <div class="co-stats">${statsHtml}</div>
+      ${descHtml}
+      <div style="margin-top:10px;text-align:center">
+        <span id="coViewFull" style="font-size:11px;color:var(--accent-blue,#5aa8f5);cursor:pointer;font-weight:600">View full company details →</span>
+      </div>
+    `;
+    el.classList.add('show');
+    // Jump to the full Company page for this symbol
+    const viewFull = document.getElementById('coViewFull');
+    if (viewFull) viewFull.addEventListener('click', () => {
+      if (typeof navigateToPage === 'function') navigateToPage('company');
+      const cpInput = document.getElementById('cpSearchInput');
+      if (cpInput && o.symbol) { cpInput.value = o.symbol; }
+      if (o.symbol && typeof CompanyPage !== 'undefined') CompanyPage.load(o.symbol);
+    });
+    // Wire the description expand toggle
+    const toggle = document.getElementById('coDescToggle');
+    const desc = document.getElementById('coDesc');
+    if (toggle && desc) {
+      toggle.addEventListener('click', () => {
+        const open = desc.classList.toggle('expanded');
+        toggle.textContent = open ? 'Show less ▴' : 'Read more ▾';
+      });
+    }
+  },
+  // Search companies by name or ticker via FMP; falls back to local list.
+  // FMP migrated to /stable/ endpoints; we try those first, then legacy /api/v3/.
+  async searchCompanies(query) {
+    query = query.trim();
+    if (!query) return [];
+    const key = TICKER_API_CONFIG.fmpKey;
+    if (key) {
+      const norm = (arr) => (Array.isArray(arr) ? arr.map(r => ({
+        symbol: r.symbol,
+        name: r.name || r.companyName || r.symbol,
+        exchange: r.exchangeShortName || r.exchange || r.stockExchange || ''
+      })).filter(x => x.symbol) : []);
+      // Try the new stable endpoints first (search-symbol + search-name)
+      const urls = [
+        `https://financialmodelingprep.com/stable/search-symbol?query=${encodeURIComponent(query)}&limit=8&apikey=${key}`,
+        `https://financialmodelingprep.com/stable/search-name?query=${encodeURIComponent(query)}&limit=8&apikey=${key}`,
+        `https://financialmodelingprep.com/api/v3/search?query=${encodeURIComponent(query)}&limit=8&apikey=${key}`,
+      ];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const arr = await res.json();
+          const mapped = norm(arr);
+          if (mapped.length) return mapped;
+        } catch (e) { /* try next */ }
+      }
+    }
+    // Local fuzzy fallback (no key, or all endpoints failed)
+    const q = query.toLowerCase();
+    return COMMON_COMPANIES.filter(c =>
+      c.symbol.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+    ).slice(0, 8);
+  },
+  // Fetch a single FMP resource, trying stable (query-param) then legacy (path-param).
+  async _fmpFetch(resource, ticker, key, extraParams = '') {
+    const stableUrl = `https://financialmodelingprep.com/stable/${resource}?symbol=${encodeURIComponent(ticker)}${extraParams}&apikey=${key}`;
+    const legacyUrl = `https://financialmodelingprep.com/api/v3/${resource}/${encodeURIComponent(ticker)}?${extraParams ? extraParams.replace(/^&/, '') + '&' : ''}apikey=${key}`;
+    let lastReason = null;
+    for (const url of [stableUrl, legacyUrl]) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          // 401/403 = plan/permission issue; 402 = payment required (premium endpoint)
+          lastReason = `HTTP ${res.status}`;
+          if (res.status === 402 || res.status === 403) {
+            try { const j = await res.json(); if (j && (j['Error Message'] || j.message)) lastReason = j['Error Message'] || j.message; } catch(e){}
+          }
+          continue;
+        }
+        const json = await res.json();
+        // FMP error responses come back as {"Error Message": "..."} even with 200.
+        if (json && json['Error Message']) { lastReason = json['Error Message']; continue; }
+        if (Array.isArray(json) && json.length === 0) { lastReason = 'empty result'; continue; }
+        return json;
+      } catch (e) { lastReason = e.message; }
+    }
+    // Stash the reason so callers can surface it for diagnostics.
+    this._lastFetchReason = this._lastFetchReason || {};
+    this._lastFetchReason[resource] = lastReason;
+    return null;
   },
   async fetchFromFMP(ticker) {
     const key = TICKER_API_CONFIG.fmpKey;
     if (!key) throw new Error('NO_KEY');
-    const base = 'https://financialmodelingprep.com/api/v3';
-    const profileRes = await fetch(`${base}/profile/${ticker}?apikey=${key}`);
-    if (!profileRes.ok) throw new Error('HTTP ' + profileRes.status);
-    const profile = await profileRes.json();
-    if (!profile || !profile[0]) throw new Error('Ticker not found');
+    const profile = await this._fmpFetch('profile', ticker, key);
+    if (!profile || !profile[0]) throw new Error('Ticker not found (check symbol or key permissions)');
     const p = profile[0];
-    const incomeRes = await fetch(`${base}/income-statement/${ticker}?limit=5&apikey=${key}`);
-    const income = await incomeRes.json();
-    if (!income || !income[0]) throw new Error('No income data');
-    const balanceRes = await fetch(`${base}/balance-sheet-statement/${ticker}?limit=1&apikey=${key}`);
-    const balance = await balanceRes.json();
+    const income = await this._fmpFetch('income-statement', ticker, key, '&limit=5');
+    if (!income || !income[0]) throw new Error('No income statement data for ' + ticker);
+    const balance = await this._fmpFetch('balance-sheet-statement', ticker, key, '&limit=1');
     const b = (balance && balance[0]) || {};
     const latest = income[0];
+    // marketCap field differs: stable uses marketCap, legacy uses mktCap
+    const marketCap = p.marketCap != null ? p.marketCap : (p.mktCap != null ? p.mktCap : null);
     const revenueM = this.toMillions(latest.revenue);
     const ebitM = this.toMillions(latest.operatingIncome || latest.ebit);
     const ebitMargin = (ebitM && revenueM) ? +(ebitM / revenueM * 100).toFixed(2) : null;
@@ -5481,15 +6214,40 @@ const TickerFetcher = {
       const years = income.length - 1;
       if (oldest > 0 && newest > 0) growthRate = +((Math.pow(newest / oldest, 1 / years) - 1) * 100).toFixed(2);
     }
+    // change fields: stable uses changePercentage/change, legacy uses changes
+    const changeAbs = p.change != null ? +p.change : (p.changes != null ? +p.changes : null);
+    const changePct = p.changePercentage != null ? +(+p.changePercentage).toFixed(2)
+      : (changeAbs != null && p.price ? +((changeAbs / (p.price - changeAbs)) * 100).toFixed(2) : null);
+    const curCode = p.currency || 'USD';
+    const curSym = curCode === 'USD' ? '$' : curCode === 'EUR' ? '€' : curCode === 'GBP' ? '£' : curCode === 'INR' ? '₹' : curCode === 'JPY' ? '¥' : '$';
     return {
       companyName: p.companyName || ticker,
-      currency: p.currency === 'USD' ? '$' : p.currency === 'EUR' ? '€' : p.currency === 'GBP' ? '£' : p.currency === 'INR' ? '₹' : '$',
+      currency: curSym,
       marketPrice: p.price,
-      shares: p.mktCap && p.price ? +(p.mktCap / p.price / 1e6).toFixed(2) : null,
+      shares: marketCap && p.price ? +(marketCap / p.price / 1e6).toFixed(2) : null,
       netDebt: netDebtM,
       revenue: revenueM,
       ebitMargin,
       growthRate,
+      // ── rich overview fields ──
+      _overview: {
+        symbol: p.symbol || ticker,
+        price: p.price != null ? +p.price : null,
+        logo: p.image || null,
+        sector: p.sector || null,
+        industry: p.industry || null,
+        exchange: p.exchangeShortName || p.exchange || null,
+        marketCap: marketCap,
+        beta: p.beta != null ? +p.beta : null,
+        pe: (p.price && latest.eps) ? +(p.price / latest.eps).toFixed(2) : null,
+        change: changeAbs,
+        changePct: changePct,
+        ceo: p.ceo || null,
+        employees: p.fullTimeEmployees || null,
+        website: p.website || null,
+        description: p.description || null,
+        currencySym: curSym,
+      },
     };
   },
   async fetchFromFinnhub(ticker) {
@@ -5694,42 +6452,852 @@ const TickerFetcher = {
     }
     throw new Error(errors.length ? errors.join(' · ') : 'All providers failed');
   },
+
+  /* Fetch a COMPREHENSIVE company snapshot for the Company page.
+     Pulls profile + quote + multi-year income/balance/cash-flow + key metrics
+     + ratios + historical prices from FMP stable endpoints. */
+  async fetchCompanyFull(ticker) {
+    const key = TICKER_API_CONFIG.fmpKey;
+    ticker = ticker.toUpperCase().trim();
+    if (!key) {
+      // No key: reuse the free path to at least get basic data + overview.
+      const basic = await this.fetchTicker(ticker);
+      return { _basic: basic, _overview: basic._overview || null, _noKey: true };
+    }
+    this._lastFetchReason = {};  // reset per-fetch diagnostics
+    const [profileArr, quoteArr, incomeArr, balanceArr, cashArr, keyMetricsArr, ratiosArr, priceObj] = await Promise.all([
+      this._fmpFetch('profile', ticker, key),
+      this._fmpFetch('quote', ticker, key),
+      this._fmpFetch('income-statement', ticker, key, '&limit=5'),
+      this._fmpFetch('balance-sheet-statement', ticker, key, '&limit=5'),
+      this._fmpFetch('cash-flow-statement', ticker, key, '&limit=5'),
+      this._fmpFetch('key-metrics-ttm', ticker, key).catch(() => null),
+      this._fmpFetch('ratios-ttm', ticker, key).catch(() => null),
+      this._fmpFetchPrices(ticker, key).catch(() => null),
+    ]);
+    const profile = profileArr && profileArr[0];
+    if (!profile) throw new Error('Company not found (check the ticker or your key permissions)');
+    return {
+      profile,
+      quote: (quoteArr && quoteArr[0]) || {},
+      income: incomeArr || [],
+      balance: balanceArr || [],
+      cash: cashArr || [],
+      keyMetrics: (keyMetricsArr && keyMetricsArr[0]) || {},
+      ratios: (ratiosArr && ratiosArr[0]) || {},
+      prices: priceObj || null,
+    };
+  },
+  /* Historical daily prices — tries the stable light endpoint then legacy. */
+  async _fmpFetchPrices(ticker, key) {
+    const urls = [
+      `https://financialmodelingprep.com/stable/historical-price-eod/light?symbol=${encodeURIComponent(ticker)}&apikey=${key}`,
+      `https://financialmodelingprep.com/api/v3/historical-price-full/${encodeURIComponent(ticker)}?serietype=line&apikey=${key}`,
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const json = await res.json();
+        if (json && json['Error Message']) continue;
+        // Normalize: stable returns array of {date, price}; legacy returns {historical:[{date, close}]}
+        let series = null;
+        if (Array.isArray(json)) series = json.map(d => ({ date: d.date, price: d.price != null ? d.price : d.close }));
+        else if (json && Array.isArray(json.historical)) series = json.historical.map(d => ({ date: d.date, price: d.close != null ? d.close : d.price }));
+        if (series && series.length) return series;
+      } catch (e) { /* next */ }
+    }
+    return null;
+  },
 };
 
-g('tickerFetchBtn').addEventListener('click', async () => {
-  const ticker = g('tickerInput').value.trim().toUpperCase();
-  if (!ticker) { TickerFetcher.setStatus('Please enter a ticker symbol', 'error'); return; }
+/* ── API key panel wiring ── */
+(function initApiKeyPanel() {
+  const toggle = g('apikeyToggle');
+  const panel = g('apikeyPanel');
+  const input = g('apikeyInput');
+  const saveBtn = g('apikeySaveBtn');
+  const clearBtn = g('apikeyClearBtn');
+  const dot = g('apikeyDot');
+  const toggleText = g('apikeyToggleText');
+  if (!toggle || !panel) return;
+
+  function refreshDot() {
+    const has = !!TICKER_API_CONFIG.fmpKey;
+    dot.classList.toggle('active', has);
+    toggleText.textContent = has
+      ? '✓ Live data API key active — click to manage'
+      : '⚙ Configure live data API key (recommended)';
+    if (has && input) input.value = TICKER_API_CONFIG.fmpKey;
+  }
+  refreshDot();
+
+  toggle.addEventListener('click', () => panel.classList.toggle('open'));
+  saveBtn.addEventListener('click', () => {
+    const key = input.value.trim();
+    if (!key) { toast('Please paste an API key first', 'error'); return; }
+    TICKER_API_CONFIG.fmpKey = key;
+    try { localStorage.setItem('cq_fmp_key', key); } catch (e) {}
+    refreshDot();
+    panel.classList.remove('open');
+    toast('API key saved — live data enabled', 'success');
+    TickerFetcher.setStatus('✓ Live data API key active', 'success');
+  });
+  clearBtn.addEventListener('click', () => {
+    TICKER_API_CONFIG.fmpKey = '';
+    try { localStorage.removeItem('cq_fmp_key'); } catch (e) {}
+    if (input) input.value = '';
+    refreshDot();
+    toast('API key cleared', 'info');
+  });
+})();
+
+/* ── Company search autocomplete ── */
+(function initCompanySearch() {
+  const input = g('tickerInput');
+  const box = g('tickerSuggest');
+  if (!input || !box) return;
+  let items = [];
+  let activeIdx = -1;
+  let debounceTimer = null;
+  let lastQuery = '';
+
+  function closeBox() { box.classList.remove('open'); box.innerHTML = ''; activeIdx = -1; }
+  function renderItems(list) {
+    items = list;
+    if (!list.length) {
+      box.innerHTML = '<div class="ticker-suggest-empty">No matches — press Fetch to try the symbol directly</div>';
+      box.classList.add('open');
+      return;
+    }
+    box.innerHTML = list.map((c, i) =>
+      `<div class="ticker-suggest-item" data-idx="${i}">
+        <span class="ticker-suggest-sym">${c.symbol}</span>
+        <span class="ticker-suggest-name">${c.name}</span>
+        <span class="ticker-suggest-exch">${c.exchange || ''}</span>
+      </div>`
+    ).join('');
+    box.classList.add('open');
+    box.querySelectorAll('.ticker-suggest-item').forEach(it => {
+      it.addEventListener('click', () => selectItem(+it.dataset.idx));
+    });
+  }
+  function selectItem(idx) {
+    const c = items[idx];
+    if (!c) return;
+    input.value = c.symbol;
+    closeBox();
+    doFetch(c.symbol);
+  }
+  function highlight(dir) {
+    if (!items.length) return;
+    activeIdx = (activeIdx + dir + items.length) % items.length;
+    box.querySelectorAll('.ticker-suggest-item').forEach((it, i) =>
+      it.classList.toggle('active', i === activeIdx));
+  }
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    if (debounceTimer) clearTimeout(debounceTimer);
+    if (q.length < 1) { closeBox(); return; }
+    debounceTimer = setTimeout(async () => {
+      if (q === lastQuery) return;
+      lastQuery = q;
+      try {
+        const results = await TickerFetcher.searchCompanies(q);
+        // Only render if the input still matches this query
+        if (input.value.trim() === q) renderItems(results);
+      } catch (e) { closeBox(); }
+    }, 220);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (box.classList.contains('open') && items.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); highlight(1); return; }
+      if (e.key === 'ArrowUp')   { e.preventDefault(); highlight(-1); return; }
+      if (e.key === 'Enter' && activeIdx >= 0) { e.preventDefault(); selectItem(activeIdx); return; }
+    }
+    if (e.key === 'Enter') { e.preventDefault(); closeBox(); doFetch(input.value.trim()); }
+    if (e.key === 'Escape') closeBox();
+  });
+  document.addEventListener('click', (e) => {
+    if (!box.contains(e.target) && e.target !== input) closeBox();
+  });
+})();
+
+/* ── Core fetch orchestration ── */
+/* Resolve a free-text input (company name OR ticker) to a real ticker symbol.
+   - "AAPL"        → "AAPL"  (already a ticker, used as-is, fast path)
+   - "Apple"       → "AAPL"  (name → resolved via search)
+   - "apple inc"   → "AAPL"  (name with spaces → resolved via search)
+   - "reliance"    → "RELIANCE.NS"
+   Falls back to the uppercased raw input if search finds nothing. */
+async function resolveTicker(rawInput) {
+  const raw = rawInput.trim();
+  const upper = raw.toUpperCase();
+  // A "plain ticker" has no spaces, starts with a letter, is short, and the
+  // user typed it in caps already (e.g. AAPL, MSFT, BRK.B, RELIANCE.NS).
+  const looksLikeTicker = !/\s/.test(raw) && /^[A-Za-z][A-Za-z0-9.\-]{0,11}$/.test(raw) && raw === upper;
+  if (looksLikeTicker) return upper;
+  // Otherwise treat it as a company name and resolve to a symbol via search.
+  try {
+    const results = await TickerFetcher.searchCompanies(raw);
+    if (results && results.length) return results[0].symbol;
+  } catch (e) { /* fall through */ }
+  return upper;
+}
+
+async function doFetch(rawTicker) {
+  const input = (rawTicker || '').trim();
+  if (!input) { TickerFetcher.setStatus('Please enter a company or ticker', 'error'); return; }
   const btn = g('tickerFetchBtn');
   const originalHTML = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Fetching...';
-  TickerFetcher.setStatus(`Fetching ${ticker} (trying multiple sources)...`, '');
+  TickerFetcher.setStatus(`Resolving "${input}"…`, '');
   try {
+    // Resolve company name → ticker symbol first (fixes "Apple" → "AAPL").
+    const ticker = await resolveTicker(input);
+    // If we resolved a name to a different symbol, reflect it in the input box.
+    if (ticker !== input.toUpperCase()) {
+      const inputEl = g('tickerInput');
+      if (inputEl) inputEl.value = ticker;
+    }
+    TickerFetcher.setStatus(`Fetching ${ticker}…`, '');
     const data = await TickerFetcher.fetchTicker(ticker);
     TickerFetcher.applyData(data);
     const filled = ['companyName','marketPrice','shares','netDebt','revenue','ebitMargin','growthRate'].filter(k => data[k] != null).length;
     if (data._partial) {
-      TickerFetcher.setStatus(`⚠ Loaded price only — fundamentals unavailable. Fill in remaining fields manually or add an API key.`, 'error');
-      toast(`Got ${ticker} price only (${filled} fields). Add a free API key for full data.`, 'info', 5000);
+      TickerFetcher.setStatus(`⚠ Loaded price only for ${ticker} — add an API key for full fundamentals.`, 'error');
+      toast(`Got ${ticker} price only. Add a free API key for full data.`, 'info', 5000);
     } else if (filled <= 2) {
-      TickerFetcher.setStatus(`⚠ Only ${filled} fields loaded. Public proxies are limited; add a free API key for full data.`, 'error');
-      toast(`Partial data for ${ticker} (${filled} fields)`, 'info', 4000);
+      TickerFetcher.setStatus(`⚠ Only ${filled} fields loaded. Add a free API key for full data.`, 'error');
+      toast(`Partial data for ${ticker}`, 'info', 4000);
     } else {
-      TickerFetcher.setStatus(`✓ Loaded ${filled} fields from ${ticker}`, 'success');
+      const src = TICKER_API_CONFIG.fmpKey ? 'live API' : 'free source';
+      TickerFetcher.setStatus(`✓ Loaded ${filled} fields for ${ticker} (${src})`, 'success');
       toast(`Auto-filled ${ticker} (${filled} fields)`, 'success');
     }
   } catch (err) {
-    TickerFetcher.setStatus(`✕ All free sources failed. Get a free API key at financialmodelingprep.com/developer/docs and paste it into TICKER_API_CONFIG.`, 'error');
-    toast(`Couldn't fetch ${ticker}. Try again or add a free API key.`, 'error', 5000);
+    const hasKey = !!TICKER_API_CONFIG.fmpKey;
+    if (hasKey) {
+      TickerFetcher.setStatus(`✕ Couldn't fetch "${input}". Check the name/ticker and try again.`, 'error');
+      toast(`Couldn't fetch "${input}". Try a different name or ticker.`, 'error', 5000);
+    } else {
+      TickerFetcher.setStatus(`✕ Couldn't fetch "${input}". Free sources are unreliable — add a free API key (⚙ above) for live data.`, 'error');
+      toast(`Couldn't fetch "${input}". Add a free API key for reliable data.`, 'error', 6000);
+    }
     console.warn('Ticker fetch error:', err);
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalHTML;
   }
-});
-g('tickerInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); g('tickerFetchBtn').click(); }
-});
+}
+
+g('tickerFetchBtn').addEventListener('click', () => doFetch(g('tickerInput').value));
+
+/* ══════════════════════════════════════════════════════════
+   COMPANY PAGE — comprehensive live-data dashboard
+   ══════════════════════════════════════════════════════════ */
+const CompanyPage = {
+  _initialized: false,
+  _lastSymbol: null,
+
+  // Formatting helpers
+  fmtMoney(n, cur) {
+    cur = cur || '$';
+    if (n == null || isNaN(n)) return '—';
+    const a = Math.abs(n);
+    if (a >= 1e12) return cur + (n/1e12).toFixed(2) + 'T';
+    if (a >= 1e9)  return cur + (n/1e9).toFixed(2) + 'B';
+    if (a >= 1e6)  return cur + (n/1e6).toFixed(2) + 'M';
+    if (a >= 1e3)  return cur + (n/1e3).toFixed(2) + 'K';
+    return cur + (+n).toFixed(2);
+  },
+  fmtNum(n) {
+    if (n == null || isNaN(n)) return '—';
+    const a = Math.abs(n);
+    if (a >= 1e9) return (n/1e9).toFixed(2) + 'B';
+    if (a >= 1e6) return (n/1e6).toFixed(2) + 'M';
+    if (a >= 1e3) return (n/1e3).toFixed(1) + 'K';
+    return String(Math.round(n));
+  },
+  fmtPct(n, digits) {
+    if (n == null || isNaN(n)) return '—';
+    return (+n).toFixed(digits == null ? 2 : digits) + '%';
+  },
+  fmtRatio(n) {
+    if (n == null || isNaN(n)) return '—';
+    return (+n).toFixed(2);
+  },
+  fmtPrice(n, cur) {
+    if (n == null || isNaN(n)) return '—';
+    return (cur || '$') + (+n).toFixed(2);
+  },
+  curSym(code) {
+    return code === 'USD' ? '$' : code === 'EUR' ? '€' : code === 'GBP' ? '£' :
+           code === 'INR' ? '₹' : code === 'JPY' ? '¥' : code === 'CNY' ? '¥' :
+           code === 'CAD' ? 'C$' : code === 'AUD' ? 'A$' : '$';
+  },
+
+  init() {
+    if (this._initialized) return;
+    this._initialized = true;
+    const input = g('cpSearchInput');
+    const btn = g('cpSearchBtn');
+    const box = g('cpSuggest');
+    let items = [], activeIdx = -1, debTimer = null, lastQ = '';
+
+    const closeBox = () => { box.classList.remove('open'); box.innerHTML=''; activeIdx=-1; };
+    const renderItems = (list) => {
+      items = list;
+      if (!list.length) { box.innerHTML = '<div class="ticker-suggest-empty">No matches — press Get Live Data to try directly</div>'; box.classList.add('open'); return; }
+      box.innerHTML = list.map((c,i) =>
+        `<div class="ticker-suggest-item" data-idx="${i}"><span class="ticker-suggest-sym">${c.symbol}</span><span class="ticker-suggest-name">${c.name}</span><span class="ticker-suggest-exch">${c.exchange||''}</span></div>`
+      ).join('');
+      box.classList.add('open');
+      box.querySelectorAll('.ticker-suggest-item').forEach(it => it.addEventListener('click', () => { input.value = items[+it.dataset.idx].symbol; closeBox(); this.load(input.value); }));
+    };
+
+    input.addEventListener('input', () => {
+      const q = input.value.trim();
+      if (debTimer) clearTimeout(debTimer);
+      if (q.length < 1) { closeBox(); return; }
+      debTimer = setTimeout(async () => {
+        if (q === lastQ) return; lastQ = q;
+        try { const r = await TickerFetcher.searchCompanies(q); if (input.value.trim() === q) renderItems(r); } catch(e){ closeBox(); }
+      }, 220);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (box.classList.contains('open') && items.length) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx=(activeIdx+1)%items.length; box.querySelectorAll('.ticker-suggest-item').forEach((it,i)=>it.classList.toggle('active',i===activeIdx)); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx=(activeIdx-1+items.length)%items.length; box.querySelectorAll('.ticker-suggest-item').forEach((it,i)=>it.classList.toggle('active',i===activeIdx)); return; }
+        if (e.key === 'Enter' && activeIdx>=0) { e.preventDefault(); input.value=items[activeIdx].symbol; closeBox(); this.load(input.value); return; }
+      }
+      if (e.key === 'Enter') { e.preventDefault(); closeBox(); this.load(input.value); }
+      if (e.key === 'Escape') closeBox();
+    });
+    document.addEventListener('click', (e) => { if (!box.contains(e.target) && e.target !== input) closeBox(); });
+
+    btn.addEventListener('click', () => this.load(input.value));
+    document.querySelectorAll('.cp-example-chip').forEach(chip =>
+      chip.addEventListener('click', () => { input.value = chip.dataset.sym; this.load(chip.dataset.sym); }));
+  },
+
+  setState(state, text) {
+    g('cpEmpty').style.display = state === 'empty' ? '' : 'none';
+    g('cpLoading').style.display = state === 'loading' ? '' : 'none';
+    g('cpDashboard').classList.toggle('show', state === 'dashboard');
+    if (state === 'loading' && text) g('cpLoadingText').textContent = text;
+  },
+
+  async load(rawInput) {
+    const input = (rawInput || '').trim();
+    if (!input) return;
+    this.destroyCharts();
+    this.setState('loading', `Resolving "${input}"…`);
+    try {
+      const ticker = await resolveTicker(input);
+      g('cpSearchInput').value = ticker;
+      this.setState('loading', `Fetching live data for ${ticker}…`);
+      const data = await TickerFetcher.fetchCompanyFull(ticker);
+      this._lastSymbol = ticker;
+      this.render(data, ticker);
+      this.setState('dashboard');
+    } catch (err) {
+      console.warn('Company fetch error:', err);
+      const hasKey = !!TICKER_API_CONFIG.fmpKey;
+      g('cpDashboard').innerHTML = `<div class="cp-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><h3>Couldn't load "${input}"</h3><p>${hasKey ? 'Check the company name or ticker and try again. Some smaller or non-US listings may not be covered.' : 'Add a free API key (in the Calculator page ⚙ panel) for reliable, comprehensive company data. Free public sources are limited and often unavailable.'}</p></div>`;
+      this.setState('dashboard');
+    }
+  },
+
+  render(d, ticker) {
+    // ── No-key path: render a lighter card from the basic overview ──
+    if (d._noKey) {
+      const o = d._overview || {};
+      const cur = o.currencySym || '$';
+      this.renderHeroOnly(o, cur, ticker, true);
+      return;
+    }
+
+    const p = d.profile, q = d.quote, inc = d.income[0] || {}, bal = (d.balance && d.balance[0]) || {}, cf = (d.cash && d.cash[0]) || {}, km = d.keyMetrics, r = d.ratios;
+    const cur = this.curSym(p.currency);
+    const marketCap = p.marketCap != null ? p.marketCap : p.mktCap;
+    const price = p.price;
+    const changeAbs = p.change != null ? +p.change : (q.change != null ? +q.change : null);
+    const changePct = p.changePercentage != null ? +p.changePercentage : (q.changesPercentage != null ? +q.changesPercentage : null);
+    const chgCls = changeAbs == null ? '' : (changeAbs >= 0 ? 'up' : 'down');
+    const chgArrow = changeAbs == null ? '' : (changeAbs >= 0 ? '▲' : '▼');
+
+    // Derived financials
+    const revenue = inc.revenue;
+    const grossProfit = inc.grossProfit;
+    const operatingIncome = inc.operatingIncome;
+    const netIncome = inc.netIncome;
+    const ebitda = inc.ebitda;
+    const eps = inc.eps || q.eps;
+    const grossMargin = (grossProfit && revenue) ? grossProfit/revenue*100 : null;
+    const opMargin = (operatingIncome && revenue) ? operatingIncome/revenue*100 : null;
+    const netMargin = (netIncome && revenue) ? netIncome/revenue*100 : null;
+
+    // Revenue growth (from income history)
+    let revGrowth = null;
+    if (d.income.length >= 2 && d.income[0].revenue && d.income[1].revenue) {
+      revGrowth = (d.income[0].revenue/d.income[1].revenue - 1) * 100;
+    }
+
+    const initials = (p.symbol || ticker || '?').slice(0,2).toUpperCase();
+    const logoHtml = p.image
+      ? `<img class="cp-hero-logo" src="${p.image}" alt="" onerror="this.outerHTML='<div class=\\'cp-hero-logo-fb\\'>${initials}</div>'">`
+      : `<div class="cp-hero-logo-fb">${initials}</div>`;
+
+    // 52-week range marker position
+    let rangePos = 50, rangeLo = null, rangeHi = null;
+    if (p.range && typeof p.range === 'string' && p.range.includes('-')) {
+      const parts = p.range.split('-').map(s => parseFloat(s.trim()));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && price != null) {
+        rangeLo = parts[0]; rangeHi = parts[1];
+        rangePos = Math.max(0, Math.min(100, (price - rangeLo)/(rangeHi - rangeLo)*100));
+      }
+    }
+
+    const metricRow = (label, value, cls) =>
+      `<div class="cp-metric-row"><span class="cp-metric-label">${label}</span><span class="cp-metric-value ${cls||''}">${value}</span></div>`;
+
+    const kpi = (label, val, sub) =>
+      `<div class="cp-kpi"><div class="cp-kpi-label">${label}</div><div class="cp-kpi-val">${val}</div>${sub?`<div class="cp-kpi-sub">${sub}</div>`:''}</div>`;
+
+    // PE / valuation ratios (prefer ratios-ttm, fallback compute)
+    const pe = r.peRatioTTM != null ? r.peRatioTTM : (price && eps ? price/eps : null);
+    const pb = r.priceToBookRatioTTM != null ? r.priceToBookRatioTTM : km.pbRatioTTM;
+    const ps = r.priceToSalesRatioTTM != null ? r.priceToSalesRatioTTM : km.priceToSalesRatioTTM;
+    const evEbitda = km.enterpriseValueOverEBITDATTM != null ? km.enterpriseValueOverEBITDATTM : r.enterpriseValueMultipleTTM;
+    const pfcf = km.pfcfRatioTTM != null ? km.pfcfRatioTTM : r.priceToFreeCashFlowsRatioTTM;
+    const dividendYield = r.dividendYieldTTM != null ? r.dividendYieldTTM*100 : (p.lastDiv && price ? p.lastDiv/price*100 : null);
+
+    // Profitability ratios
+    const roe = r.returnOnEquityTTM != null ? r.returnOnEquityTTM*100 : null;
+    const roa = r.returnOnAssetsTTM != null ? r.returnOnAssetsTTM*100 : null;
+    const roic = km.roicTTM != null ? km.roicTTM*100 : null;
+
+    // Balance sheet health
+    const totalDebt = bal.totalDebt || ((bal.shortTermDebt||0)+(bal.longTermDebt||0));
+    const cash = bal.cashAndCashEquivalents || bal.cashAndShortTermInvestments || 0;
+    const netDebt = totalDebt - cash;
+    const currentRatio = r.currentRatioTTM != null ? r.currentRatioTTM : (bal.totalCurrentAssets && bal.totalCurrentLiabilities ? bal.totalCurrentAssets/bal.totalCurrentLiabilities : null);
+    const debtToEquity = r.debtEquityRatioTTM != null ? r.debtEquityRatioTTM : (totalDebt && bal.totalStockholdersEquity ? totalDebt/bal.totalStockholdersEquity : null);
+    const freeCashFlow = cf.freeCashFlow;
+
+    const metaTags = [p.exchangeShortName || p.exchange, p.sector, p.country].filter(Boolean)
+      .map(t => `<span class="cp-hero-tag">${t}</span>`).join('');
+
+    g('cpDashboard').innerHTML = `
+      <div class="cp-hero">
+        ${logoHtml}
+        <div class="cp-hero-info">
+          <div class="cp-hero-name">${p.companyName || ticker}</div>
+          <div class="cp-hero-meta"><strong style="color:var(--accent-blue)">${p.symbol||ticker}</strong>${metaTags}</div>
+        </div>
+        <div class="cp-hero-price">
+          <div class="cp-hero-price-val">${this.fmtPrice(price, cur)}</div>
+          ${changeAbs!=null ? `<div class="cp-hero-price-chg ${chgCls}">${chgArrow} ${cur}${Math.abs(changeAbs).toFixed(2)}${changePct!=null?` (${Math.abs(changePct).toFixed(2)}%)`:''}</div>`:''}
+          <div class="cp-hero-actions">
+            <button class="cp-hero-btn primary" id="cpUseInDcf">Use in DCF →</button>
+            ${p.website?`<a class="cp-hero-btn" href="${p.website}" target="_blank" rel="noopener">Website</a>`:''}
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI band -->
+      <div class="cp-card cp-col-12" style="margin-bottom:16px">
+        <div class="cp-kpi-grid">
+          ${kpi('Market Cap', this.fmtMoney(marketCap, cur))}
+          ${kpi('Revenue (FY)', this.fmtMoney(revenue, cur), revGrowth!=null?`${revGrowth>=0?'+':''}${revGrowth.toFixed(1)}% YoY`:'')}
+          ${kpi('Net Income', this.fmtMoney(netIncome, cur), netMargin!=null?`${netMargin.toFixed(1)}% margin`:'')}
+          ${kpi('EPS', eps!=null?cur+(+eps).toFixed(2):'—')}
+          ${kpi('P/E', this.fmtRatio(pe))}
+          ${kpi('Beta', p.beta!=null?(+p.beta).toFixed(2):'—')}
+        </div>
+      </div>
+
+      <div class="cp-grid">
+        <!-- Valuation -->
+        <div class="cp-card cp-col-4">
+          <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Valuation Multiples</div>
+          <div class="cp-metric-list">
+            ${metricRow('P/E Ratio', this.fmtRatio(pe))}
+            ${metricRow('P/B Ratio', this.fmtRatio(pb))}
+            ${metricRow('P/S Ratio', this.fmtRatio(ps))}
+            ${metricRow('P/FCF', this.fmtRatio(pfcf))}
+            ${metricRow('EV/EBITDA', this.fmtRatio(evEbitda))}
+            ${metricRow('Dividend Yield', dividendYield!=null?this.fmtPct(dividendYield):'—')}
+          </div>
+        </div>
+
+        <!-- Profitability -->
+        <div class="cp-card cp-col-4">
+          <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Profitability</div>
+          <div class="cp-metric-list">
+            ${metricRow('Gross Margin', this.fmtPct(grossMargin), grossMargin>=0?'pos':'neg')}
+            ${metricRow('Operating Margin', this.fmtPct(opMargin), opMargin>=0?'pos':'neg')}
+            ${metricRow('Net Margin', this.fmtPct(netMargin), netMargin>=0?'pos':'neg')}
+            ${metricRow('Return on Equity', roe!=null?this.fmtPct(roe):'—', roe>=0?'pos':'neg')}
+            ${metricRow('Return on Assets', roa!=null?this.fmtPct(roa):'—', roa>=0?'pos':'neg')}
+            ${metricRow('Return on Capital', roic!=null?this.fmtPct(roic):'—', roic>=0?'pos':'neg')}
+          </div>
+        </div>
+
+        <!-- Financial Health -->
+        <div class="cp-card cp-col-4">
+          <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.42 4.58a5.4 5.4 0 0 0-7.65 0l-.77.78-.77-.78a5.4 5.4 0 0 0-7.65 0C1.46 6.7 1.33 10.28 4 13l8 8 8-8c2.67-2.72 2.54-6.3.42-8.42z"/></svg>Financial Health</div>
+          <div class="cp-metric-list">
+            ${metricRow('Total Cash', this.fmtMoney(cash, cur), 'pos')}
+            ${metricRow('Total Debt', this.fmtMoney(totalDebt, cur))}
+            ${metricRow('Net Debt', this.fmtMoney(netDebt, cur), netDebt<=0?'pos':'')}
+            ${metricRow('Current Ratio', this.fmtRatio(currentRatio), currentRatio>=1?'pos':'neg')}
+            ${metricRow('Debt / Equity', this.fmtRatio(debtToEquity))}
+            ${metricRow('Free Cash Flow', this.fmtMoney(freeCashFlow, cur), freeCashFlow>=0?'pos':'neg')}
+          </div>
+        </div>
+
+        <!-- Income statement snapshot -->
+        <div class="cp-card cp-col-6">
+          <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Income Statement (Latest FY)</div>
+          <div class="cp-metric-list">
+            ${metricRow('Revenue', this.fmtMoney(revenue, cur))}
+            ${metricRow('Gross Profit', this.fmtMoney(grossProfit, cur))}
+            ${metricRow('Operating Income', this.fmtMoney(operatingIncome, cur))}
+            ${metricRow('EBITDA', this.fmtMoney(ebitda, cur))}
+            ${metricRow('Net Income', this.fmtMoney(netIncome, cur), netIncome>=0?'pos':'neg')}
+            ${metricRow('R&D Expense', this.fmtMoney(inc.researchAndDevelopmentExpenses, cur))}
+          </div>
+        </div>
+
+        <!-- Company facts -->
+        <div class="cp-card cp-col-6">
+          <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Company Facts</div>
+          <div class="cp-metric-list">
+            ${metricRow('CEO', p.ceo || '—')}
+            ${metricRow('Employees', p.fullTimeEmployees ? this.fmtNum(typeof p.fullTimeEmployees==='string'?parseInt(p.fullTimeEmployees.replace(/,/g,'')):p.fullTimeEmployees) : '—')}
+            ${metricRow('Industry', p.industry || '—')}
+            ${metricRow('Sector', p.sector || '—')}
+            ${metricRow('Country', p.country || '—')}
+            ${metricRow('IPO Date', p.ipoDate || '—')}
+          </div>
+          ${(rangeLo!=null)?`
+          <div style="margin-top:6px">
+            <div class="cp-metric-label" style="margin-bottom:2px">52-Week Range</div>
+            <div class="cp-range-fill-wrap"><div class="cp-range-track"></div><div class="cp-range-marker" style="left:calc(${rangePos}% - 1.5px)"></div></div>
+            <div class="cp-range-labels"><span>${this.fmtPrice(rangeLo, cur)}</span><span>${this.fmtPrice(rangeHi, cur)}</span></div>
+          </div>`:''}
+        </div>
+
+        <!-- ══ Multi-year financial charts ══ -->
+        <div class="cp-charts-section-label">Historical Trends</div>
+
+        <div class="cp-card cp-chart-card">
+          <div class="cp-chart-head">
+            <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Revenue &amp; Earnings</div>
+            <span class="cp-chart-sub" id="cpRevSub"></span>
+          </div>
+          <div class="cp-chart-box"><canvas id="cpRevenueChart"></canvas></div>
+        </div>
+
+        <div class="cp-card cp-chart-card">
+          <div class="cp-chart-head">
+            <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Profit Margins</div>
+            <span class="cp-chart-sub">% of revenue</span>
+          </div>
+          <div class="cp-chart-box"><canvas id="cpMarginsChart"></canvas></div>
+        </div>
+
+        <div class="cp-card cp-chart-card">
+          <div class="cp-chart-head">
+            <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>Cash Flow</div>
+            <span class="cp-chart-sub">Operating · FCF · CapEx</span>
+          </div>
+          <div class="cp-chart-box"><canvas id="cpCashFlowChart"></canvas></div>
+        </div>
+
+        <div class="cp-card cp-chart-card">
+          <div class="cp-chart-head">
+            <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.42 4.58a5.4 5.4 0 0 0-7.65 0l-.77.78-.77-.78a5.4 5.4 0 0 0-7.65 0C1.46 6.7 1.33 10.28 4 13l8 8 8-8c2.67-2.72 2.54-6.3.42-8.42z"/></svg>Balance Sheet</div>
+            <span class="cp-chart-sub">Assets · Debt · Equity</span>
+          </div>
+          <div class="cp-chart-box"><canvas id="cpBalanceChart"></canvas></div>
+        </div>
+
+        <div class="cp-card cp-col-12">
+          <div class="cp-chart-head">
+            <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>Share Price History</div>
+            <div class="cp-price-range-tabs" id="cpPriceRangeTabs">
+              <button class="cp-price-range-tab" data-range="30">1M</button>
+              <button class="cp-price-range-tab" data-range="180">6M</button>
+              <button class="cp-price-range-tab active" data-range="365">1Y</button>
+              <button class="cp-price-range-tab" data-range="1825">5Y</button>
+              <button class="cp-price-range-tab" data-range="0">Max</button>
+            </div>
+          </div>
+          <div class="cp-chart-box tall"><canvas id="cpPriceChart"></canvas></div>
+        </div>
+
+        <!-- Business description -->
+        ${p.description?`
+        <div class="cp-card cp-col-12">
+          <div class="cp-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>About ${p.companyName || ticker}</div>
+          <div class="cp-desc-text">${p.description}</div>
+          <div class="cp-links">
+            ${p.website?`<a class="cp-link" href="${p.website}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>${(p.website||'').replace(/^https?:\/\//,'').replace(/\/$/,'')}</a>`:''}
+            ${p.phone?`<span class="cp-link" style="color:var(--text-tertiary);cursor:default"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>${p.phone}</span>`:''}
+          </div>
+        </div>`:''}
+      </div>
+
+      <div class="cp-source-note${TICKER_API_CONFIG.fmpKey?'':' warn'}">
+        ${TICKER_API_CONFIG.fmpKey ? '● Live data via Financial Modeling Prep' : '⚠ Limited free-source data — add an API key for full fundamentals'}
+      </div>
+    `;
+
+    // Wire "Use in DCF" — pushes fetched fundamentals into the calculator inputs.
+    const useBtn = document.getElementById('cpUseInDcf');
+    if (useBtn) useBtn.addEventListener('click', async () => {
+      useBtn.textContent = 'Loading…';
+      try {
+        const dcfData = await TickerFetcher.fetchTicker(ticker);
+        TickerFetcher.applyData(dcfData);
+        const tickerInput = g('tickerInput'); if (tickerInput) tickerInput.value = ticker;
+        navigateToPage('calculator');
+        toast(`Loaded ${ticker} into the DCF calculator`, 'success');
+      } catch(e) {
+        toast(`Couldn't load ${ticker} into calculator`, 'error');
+        useBtn.textContent = 'Use in DCF →';
+      }
+    });
+
+    // Store data for chart rendering and draw the multi-year charts.
+    this._data = d;
+    this._cur = cur;
+    // rAF so the canvases are laid out before Chart.js measures them.
+    requestAnimationFrame(() => this.renderCharts());
+  },
+
+  _charts: {},
+  _data: null,
+  _cur: '$',
+
+  destroyCharts() {
+    Object.values(this._charts).forEach(ch => { try { ch.destroy(); } catch(e){} });
+    this._charts = {};
+  },
+
+  renderCharts() {
+    if (!this._data) return;
+    this.destroyCharts();
+    const d = this._data, cur = this._cur;
+    const c = tc();  // theme colors
+    const f = (n, dec) => {
+      if (n == null || isNaN(n)) return '—';
+      const a = Math.abs(n);
+      if (a >= 1e12) return (n/1e12).toFixed(dec==null?1:dec) + 'T';
+      if (a >= 1e9)  return (n/1e9).toFixed(dec==null?1:dec) + 'B';
+      if (a >= 1e6)  return (n/1e6).toFixed(dec==null?1:dec) + 'M';
+      if (a >= 1e3)  return (n/1e3).toFixed(dec==null?1:dec) + 'K';
+      return (+n).toFixed(dec==null?0:dec);
+    };
+    const axisMoney = { ticks:{color:c.text,font:{size:10},callback:v=>f(v,0)}, grid:{color:c.grid} };
+    const axisPct   = { ticks:{color:c.text,font:{size:10},callback:v=>v+'%'}, grid:{color:c.grid} };
+    const xAxis     = { ticks:{color:c.text,font:{size:10}}, grid:{display:false} };
+    const legendTop = { display:true, position:'top', align:'end', labels:{color:c.text,boxWidth:12,boxHeight:12,font:{size:10},usePointStyle:true} };
+    const baseOpts = (scales, plugins) => ({ responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:Object.assign({legend:legendTop, tooltip:tt(c)}, plugins||{}), scales });
+
+    // ── Prepare chronological statement data (FMP returns newest-first) ──
+    const inc = (d.income || []).slice().reverse();
+    const bal = (d.balance || []).slice().reverse();
+    const cf  = (d.cash || []).slice().reverse();
+    const yearLabel = (row) => row.calendarYear || row.fiscalYear || (row.date ? String(row.date).slice(0,4) : '');
+
+    // Show a helpful placeholder inside a chart card when its data is missing.
+    const reason = TickerFetcher._lastFetchReason || {};
+    const emptyMsg = (canvasId, resourceKey) => {
+      const cv = g(canvasId);
+      if (!cv) return;
+      const box = cv.parentElement;
+      const why = reason[resourceKey];
+      const planIssue = why && /premium|subscription|402|403|not (available|authorized)|plan|upgrade|legacy/i.test(why);
+      box.innerHTML = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-tertiary)">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4;margin-bottom:10px"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
+        <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px">Historical data unavailable</div>
+        <div style="font-size:11px;line-height:1.5;max-width:260px">${planIssue ? "Financial statements require FMP's Starter plan (free plan covers price &amp; profile only). Upgrade your free key or the data isn't available for this ticker." : "This company's statement history isn't available from the data provider."}</div>
+      </div>`;
+    };
+
+    // ══ 1. Revenue & Earnings (bars + net income line) ══
+    if (inc.length) {
+      const labels = inc.map(yearLabel);
+      const revData = inc.map(r => r.revenue);
+      const niData  = inc.map(r => r.netIncome);
+      const giData  = inc.map(r => r.grossProfit);
+      // Sub note: revenue CAGR
+      const subEl = document.getElementById('cpRevSub');
+      if (subEl && inc.length >= 2 && inc[0].revenue > 0 && inc[inc.length-1].revenue > 0) {
+        const yrs = inc.length - 1;
+        const cagr = (Math.pow(inc[inc.length-1].revenue/inc[0].revenue, 1/yrs) - 1) * 100;
+        subEl.textContent = `${yrs}Y revenue CAGR: ${cagr>=0?'+':''}${cagr.toFixed(1)}%`;
+      }
+      this._charts.rev = new Chart(g('cpRevenueChart'), {
+        data: {
+          labels,
+          datasets: [
+            { type:'bar', label:'Revenue', data:revData, backgroundColor:c.blue+'cc', borderRadius:3, order:2 },
+            { type:'bar', label:'Gross Profit', data:giData, backgroundColor:c.green+'aa', borderRadius:3, order:2 },
+            { type:'line', label:'Net Income', data:niData, borderColor:c.amber, backgroundColor:c.amber, tension:.35, borderWidth:2.5, pointRadius:3, pointBackgroundColor:c.amber, order:1, yAxisID:'y' },
+          ]
+        },
+        options: baseOpts({ x:xAxis, y:axisMoney }, { tooltip:{...tt(c),callbacks:{label:x=>' '+x.dataset.label+': '+cur+f(x.raw,2)}} })
+      });
+    } else { emptyMsg('cpRevenueChart', 'income-statement'); }
+
+    // ══ 2. Profit Margins (multi-line %) ══
+    if (inc.length) {
+      const labels = inc.map(yearLabel);
+      const gm = inc.map(r => r.revenue ? +(r.grossProfit/r.revenue*100).toFixed(2) : null);
+      const om = inc.map(r => r.revenue ? +(r.operatingIncome/r.revenue*100).toFixed(2) : null);
+      const nm = inc.map(r => r.revenue ? +(r.netIncome/r.revenue*100).toFixed(2) : null);
+      const mk = (label, data, color) => ({ label, data, borderColor:color, backgroundColor:color+'18', tension:.35, borderWidth:2, pointRadius:2.5, pointBackgroundColor:color, fill:false });
+      this._charts.margins = new Chart(g('cpMarginsChart'), {
+        type:'line',
+        data:{ labels, datasets:[ mk('Gross',gm,c.green), mk('Operating',om,c.blue), mk('Net',nm,c.amber) ] },
+        options: baseOpts({ x:xAxis, y:axisPct }, { tooltip:{...tt(c),callbacks:{label:x=>' '+x.dataset.label+': '+(x.raw==null?'—':x.raw+'%')}} })
+      });
+    } else { emptyMsg('cpMarginsChart', 'income-statement'); }
+
+    // ══ 3. Cash Flow (operating, FCF, capex) ══
+    if (cf.length) {
+      const labels = cf.map(yearLabel);
+      const ocf = cf.map(r => r.operatingCashFlow != null ? r.operatingCashFlow : r.netCashProvidedByOperatingActivities);
+      const fcf = cf.map(r => r.freeCashFlow);
+      const capex = cf.map(r => r.capitalExpenditure != null ? Math.abs(r.capitalExpenditure) : null);
+      this._charts.cf = new Chart(g('cpCashFlowChart'), {
+        data:{
+          labels,
+          datasets:[
+            { type:'bar', label:'Operating CF', data:ocf, backgroundColor:c.blue+'cc', borderRadius:3 },
+            { type:'bar', label:'CapEx', data:capex, backgroundColor:c.red+'99', borderRadius:3 },
+            { type:'line', label:'Free Cash Flow', data:fcf, borderColor:c.green, backgroundColor:c.green, tension:.35, borderWidth:2.5, pointRadius:3, pointBackgroundColor:c.green },
+          ]
+        },
+        options: baseOpts({ x:xAxis, y:axisMoney }, { tooltip:{...tt(c),callbacks:{label:x=>' '+x.dataset.label+': '+cur+f(x.raw,2)}} })
+      });
+    } else { emptyMsg('cpCashFlowChart', 'cash-flow-statement'); }
+
+    // ══ 4. Balance Sheet (assets, debt, equity) ══
+    if (bal.length) {
+      const labels = bal.map(yearLabel);
+      const assets = bal.map(r => r.totalAssets);
+      const debt = bal.map(r => r.totalDebt != null ? r.totalDebt : ((r.shortTermDebt||0)+(r.longTermDebt||0)));
+      const equity = bal.map(r => r.totalStockholdersEquity != null ? r.totalStockholdersEquity : r.totalEquity);
+      const mk = (label, data, color, dash) => ({ label, data, borderColor:color, backgroundColor:color+'14', tension:.3, borderWidth:2, pointRadius:2.5, pointBackgroundColor:color, fill:false, borderDash:dash||[] });
+      this._charts.bal = new Chart(g('cpBalanceChart'), {
+        type:'line',
+        data:{ labels, datasets:[ mk('Total Assets',assets,c.blue), mk('Total Debt',debt,c.red), mk('Equity',equity,c.green) ] },
+        options: baseOpts({ x:xAxis, y:axisMoney }, { tooltip:{...tt(c),callbacks:{label:x=>' '+x.dataset.label+': '+cur+f(x.raw,2)}} })
+      });
+    } else { emptyMsg('cpBalanceChart', 'balance-sheet-statement'); }
+
+    // ══ 5. Share Price History (with range tabs) ══
+    this._renderPriceChart(365);
+    const rangeTabs = document.getElementById('cpPriceRangeTabs');
+    if (rangeTabs) {
+      rangeTabs.querySelectorAll('.cp-price-range-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          rangeTabs.querySelectorAll('.cp-price-range-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          this._renderPriceChart(parseInt(tab.dataset.range));
+        });
+      });
+    }
+  },
+
+  _renderPriceChart(days) {
+    if (this._charts.price) { try { this._charts.price.destroy(); } catch(e){} }
+    const series = this._data && this._data.prices;
+    const canvas = g('cpPriceChart');
+    if (!canvas) return;
+    const c = tc(), cur = this._cur;
+    if (!series || !series.length) {
+      // No price data available — show a message in the card.
+      const box = canvas.parentElement;
+      if (box) box.innerHTML = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-tertiary)">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4;margin-bottom:10px"><polyline points="3 17 9 11 13 15 21 7"/></svg>
+        <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px">Price history unavailable</div>
+        <div style="font-size:11px;line-height:1.5;max-width:260px">Historical prices require an FMP plan that includes EOD price data, or aren't available for this ticker.</div>
+      </div>`;
+      return;
+    }
+    // series is newest-first from FMP; sort ascending by date
+    let data = series.slice().filter(d => d.price != null).sort((a,b) => a.date < b.date ? -1 : 1);
+    if (days && days > 0 && data.length > days) data = data.slice(-days);
+    const labels = data.map(d => d.date);
+    const prices = data.map(d => d.price);
+    const up = prices.length > 1 && prices[prices.length-1] >= prices[0];
+    const lineColor = up ? c.green : c.red;
+    // Gradient fill
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 240);
+    grad.addColorStop(0, lineColor + '44');
+    grad.addColorStop(1, lineColor + '02');
+    const f = (n) => (+n).toFixed(2);
+    this._charts.price = new Chart(canvas, {
+      type:'line',
+      data:{ labels, datasets:[{ label:'Close', data:prices, borderColor:lineColor, backgroundColor:grad, fill:true, tension:.15, borderWidth:2, pointRadius:0, pointHoverRadius:4, pointHoverBackgroundColor:lineColor }] },
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{ legend:{display:false}, tooltip:{...tt(c),callbacks:{title:items=>items[0].label, label:x=>' '+cur+f(x.raw)}} },
+        scales:{
+          x:{ ticks:{color:c.text,font:{size:9},maxTicksLimit:8,maxRotation:0}, grid:{display:false} },
+          y:{ position:'right', ticks:{color:c.text,font:{size:10},callback:v=>cur+(+v).toFixed(0)}, grid:{color:c.grid} }
+        }
+      }
+    });
+  },
+
+  renderHeroOnly(o, cur, ticker, warn) {
+    const initials = (o.symbol || ticker || '?').slice(0,2).toUpperCase();
+    const logoHtml = o.logo
+      ? `<img class="cp-hero-logo" src="${o.logo}" alt="" onerror="this.outerHTML='<div class=\\'cp-hero-logo-fb\\'>${initials}</div>'">`
+      : `<div class="cp-hero-logo-fb">${initials}</div>`;
+    const chgCls = o.change==null?'':(o.change>=0?'up':'down');
+    const chgArrow = o.change==null?'':(o.change>=0?'▲':'▼');
+    const kpi = (label,val,sub)=>`<div class="cp-kpi"><div class="cp-kpi-label">${label}</div><div class="cp-kpi-val">${val}</div>${sub?`<div class="cp-kpi-sub">${sub}</div>`:''}</div>`;
+    g('cpDashboard').innerHTML = `
+      <div class="cp-hero">
+        ${logoHtml}
+        <div class="cp-hero-info">
+          <div class="cp-hero-name">${o.symbol||ticker}</div>
+          <div class="cp-hero-meta">${[o.exchange,o.sector].filter(Boolean).map(t=>`<span class="cp-hero-tag">${t}</span>`).join('')}</div>
+        </div>
+        <div class="cp-hero-price">
+          <div class="cp-hero-price-val">${o.price!=null?cur+(+o.price).toFixed(2):'—'}</div>
+          ${o.change!=null?`<div class="cp-hero-price-chg ${chgCls}">${chgArrow} ${cur}${Math.abs(o.change).toFixed(2)}${o.changePct!=null?` (${Math.abs(o.changePct).toFixed(2)}%)`:''}</div>`:''}
+        </div>
+      </div>
+      <div class="cp-card cp-col-12">
+        <div class="cp-kpi-grid">
+          ${kpi('Market Cap', o.marketCap!=null?this.fmtMoney(o.marketCap,cur):'—')}
+          ${kpi('P/E', o.pe!=null?(+o.pe).toFixed(2):'—')}
+          ${kpi('Beta', o.beta!=null?(+o.beta).toFixed(2):'—')}
+          ${kpi('Industry', o.industry||'—')}
+          ${kpi('CEO', o.ceo||'—')}
+        </div>
+      </div>
+      ${o.description?`<div class="cp-card cp-col-12" style="margin-top:16px"><div class="cp-card-title">About</div><div class="cp-desc-text">${o.description}</div></div>`:''}
+      <div class="cp-source-note warn">⚠ Limited data from free sources. Add a free API key (Calculator page ⚙ panel) for full financials, valuation multiples, profitability &amp; balance-sheet data.</div>
+    `;
+  },
+};
+
+function initCompanyPage() { CompanyPage.init(); }
 
 render();
 </script>
